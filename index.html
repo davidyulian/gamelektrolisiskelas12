@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MODULAR - DIGITALISASI KIMIA ELEKTROLISIS</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #3b82f6;
+            --success: #10b981;
+            --dark: #0f172a;
+            --light: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0b0f19;
+            color: #f8fafc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        #game-container {
+            width: 1024px;
+            height: 600px;
+            background: radial-gradient(circle at center, #1a103c 0%, #070a12 100%);
+            border-radius: 12px;
+            box-shadow: 0 12px 36px rgba(0,0,0,0.7);
+            position: relative;
+            overflow: hidden;
+            border: 4px solid #4338ca;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            padding: 40px;
+            box-sizing: border-box;
+            background: #0d111c;
+        }
+
+        .active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1, h2, h3 {
+            color: #60a5fa;
+            margin-top: 0;
+            text-align: center;
+        }
+
+        /* --- VISUAL PETA LINIER MELENGKUNG (CANVA STYLE) --- */
+        .map-bg {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 25px;
+            background: radial-gradient(circle at center, #1a103c 0%, #070a12 100%);
+        }
+
+        .map-canvas-area {
+            position: relative;
+            width: 950px;
+            height: 380px;
+            margin-top: 10px;
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+
+        .map-svg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .island-platform {
+            position: absolute;
+            width: 110px;
+            height: 40px;
+            background: linear-gradient(180deg, #312e81 0%, #1e1b4b 100%);
+            border-radius: 50% / 20%;
+            z-index: 2;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.6);
+            border-bottom: 5px solid #4338ca;
+        }
+
+        /* Koordinat Titik Alur Naik-Turun Mengikuti Template */
+        #island-1 { left: 40px;  top: 260px; }
+        #island-2 { left: 210px; top: 120px; }
+        #island-3 { left: 380px; top: 270px; }
+        #island-4 { left: 550px; top: 110px; }
+        #island-5 { left: 720px; top: 260px; }
+        #island-finish { left: 860px; top: 140px; }
+
+        .stage-node {
+            width: 48px;
+            height: 48px;
+            background-color: #111827;
+            border: 4px solid #6366f1;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.15rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #ffffff;
+            position: absolute;
+            top: -42px;
+            left: 31px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+
+        .stage-node:hover:not(.locked) {
+            transform: scale(1.2);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.8);
+        }
+
+        .stage-node.cleared {
+            background-color: var(--success);
+            border-color: #059669;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.5);
+        }
+
+        .stage-node.locked {
+            background-color: #374151;
+            border-color: #4b5563;
+            color: #9ca3af;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .node-label {
+            position: absolute;
+            top: 52px;
+            white-space: nowrap;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 3px 6px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            text-align: center;
+        }
+
+        /* --- CONTENT LAYER BOXES --- */
+        .materi-box {
+            background: rgba(22, 29, 49, 0.85);
+            border: 2px solid #2e3856;
+            padding: 25px;
+            border-radius: 12px;
+            overflow-y: auto;
+            flex-grow: 1;
+            line-height: 1.7;
+        }
+
+        /* --- DRAG THE WORDS STYLE --- */
+        .sentence-container {
+            font-size: 1.15rem;
+            line-height: 2.8;
+            margin-bottom: 20px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #2e3856;
+        }
+
+        .drop-zone {
+            display: inline-block;
+            width: 140px;
+            height: 32px;
+            background: #111827;
+            border: 2px dashed #4b5563;
+            border-radius: 6px;
+            vertical-align: middle;
+            margin: 0 6px;
+            text-align: center;
+            line-height: 30px;
+        }
+
+        .drop-zone.hovered { background: #1f2937; border-color: #3b82f6; }
+
+        .words-bank {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            background: rgba(22, 29, 49, 0.5);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .drag-word {
+            background: #2563eb;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 6px;
+            cursor: grab;
+            font-weight: 600;
+            user-select: none;
+        }
+
+        /* --- MEMORY GAME INTERACTIVE TILES --- */
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 110px);
+            gap: 15px;
+            justify-content: center;
+            margin: 20px auto;
+        }
+
+        .memory-card {
+            width: 110px;
+            height: 110px;
+            background-color: #1e293b;
+            border: 3px solid #475569;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #64748b;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+
+        .memory-card.flipped {
+            background-color: #312e81;
+            border-color: #6366f1;
+            color: #ffffff;
+            font-size: 0.9rem;
+            padding: 5px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .memory-card.matched {
+            background-color: #064e3b;
+            border-color: #10b981;
+            color: #a7f3d0;
+            cursor: default;
+        }
+
+        /* --- SYSTEM REUSABLE BUTTONS --- */
+        .btn {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            align-self: center;
+            margin-top: 15px;
+            box-shadow: 0 4px 12px rgba(29, 78, 216, 0.4);
+        }
+
+        .btn:hover { transform: translateY(-2px); }
+
+        .feedback-box {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+
+    <div id="screen-map" class="screen active map-bg">
+        <div>
+            <h1 style="font-size: 2rem; letter-spacing: 1px; margin-bottom: 5px;">MODULAR GIM: SEL ELEKTROLISIS</h1>
+            <p style="text-align:center; color:#94a3b8; margin: 0;">Selesaikan alur rute lintasan praktikum digital secara linier!</p>
+        </div>
+        
+        <div class="map-canvas-area">
+            <svg class="map-svg-layer">
+                <path d="M 95 280 Q 180 140 265 140 T 435 290 T 605 130 T 775 280 T 915 160" 
+                      fill="none" stroke="#6366f1" stroke-width="5" stroke-dasharray="8,8" />
+            </svg>
+
+            <div class="island-platform" id="island-1">
+                <div class="stage-node" id="node-1" onclick="startStage(1)">1<div class="node-label">01. Pendahuluan</div></div>
+            </div>
+            
+            <div class="island-platform" id="island-2">
+                <div class="stage-node locked" id="node-2" onclick="startStage(2)">2<div class="node-label">02. Drag Words</div></div>
+            </div>
+            
+            <div class="island-platform" id="island-3">
+                <div class="stage-node locked" id="node-3" onclick="startStage(3)">3<div class="node-label">03. True / False</div></div>
+            </div>
+
+            <div class="island-platform" id="island-4">
+                <div class="stage-node locked" id="node-4" onclick="startStage(4)">4<div class="node-label">04. Memory Game</div></div>
+            </div>
+
+            <div class="island-platform" id="island-5">
+                <div class="stage-node locked" id="node-5" onclick="startStage(5)">5<div class="node-label">05. Question Set</div></div>
+            </div>
+
+            <div class="island-platform" id="island-finish">
+                <div class="stage-node locked" id="node-6" onclick="startStage(6)" style="border-radius: 6px;">🏁<div class="node-label">Finish</div></div>
+            </div>
+        </div>
+        <div id="final-status" style="font-weight: bold; color: #10b981; font-size: 1.1rem; height: 25px; text-align: center;"></div>
+    </div>
+
+    <div id="screen-stage-1" class="screen">
+        <h2>Stage 1: Struktur Dasar Sel Elektrolisis</h2>
+        <div class="materi-box">
+            <p><strong>Sel Elektrolisis</strong> mengubah energi listrik searah (DC) menjadi energi kimia melalui reaksi redoks yang <strong>tidak spontan</strong>.</p>
+            <h3 style="color: #60a5fa; text-align: left; margin: 15px 0 5px 0;">Konsep Regulasi Elektroda (Aturan KNAP & KRED-ANOKS):</h3>
+            <ul>
+                <li><strong>Katoda (Kutub Negatif / -):</strong> Elektroda tempat terjadinya reaksi <strong>Reduksi</strong> (penangkapan elektron).</li>
+                <li><strong>Anoda (Kutub Positif / +):</strong> Elektroda tempat terjadinya reaksi <strong>Oksidasi</strong> (pelepasan elektron).</li>
+            </ul>
+            <p style="background: rgba(245, 158, 11, 0.1); border-left: 4px solid #f59e0b; padding: 12px; border-radius: 6px;">
+                📌 <strong>Jembatan Keledai LUMI:</strong> Ingat hukum <strong>KNAP</strong> (Katoda Negatif, Anoda Positif) dan aturan fungsi kerja redoks <strong>KRED - ANOKS</strong>.
+            </p>
+        </div>
+        <button class="btn" onclick="completeStage(1)">Selesai Membaca & Kembali Ke Map</button>
+    </div>
+
+    <div id="screen-stage-2" class="screen">
+        <h2>Stage 2: Drag the Words - Aliran Spesi Kimia</h2>
+        <div class="drag-instructions">Seret kartu kata kimia menuju kotak rumpang kalimat yang tepat!</div>
+        <div class="sentence-container">
+            1. Pada sel elektrolisis larutan, kation akan bergerak menuju ke permukaan <div class="drop-zone" id="zone-katoda" ondrop="drop(event)" ondragover="allowDrop(event)"></div> untuk mengalami reduksi.<br>
+            2. Sumber arus listrik searah eksternal bertindak mendorong reaksi redoks yang bersifat <div class="drop-zone" id="zone-tidakspontan" ondrop="drop(event)" ondragover="allowDrop(event)"></div>.
+        </div>
+        <div class="words-bank">
+            <div class="drag-word" draggable="true" ondragstart="drag(event)" id="word-tidakspontan">Tidak Spontan</div>
+            <div class="drag-word" draggable="true" ondragstart="drag(event)" id="word-katoda">Katoda</div>
+            <div class="drag-word" draggable="true" ondragstart="drag(event)" id="word-anoda">Anoda</div>
+        </div>
+        <button class="btn" onclick="checkDragTheWords()">Periksa Evaluasi Kata</button>
+        <div id="drag-feedback" class="feedback-box"></div>
+    </div>
+
+    <div id="screen-stage-3" class="screen">
+        <h2>Stage 3: True or False - Sifat Kutub Elektroda</h2>
+        <div class="materi-box" style="justify-content: center; align-items: center; display: flex; flex-direction: column;">
+            <p style="font-size: 1.3rem; text-align: center; margin-bottom: 30px;">
+                "Berbeda dengan sel volta, pada komparasi sel elektrolisis, komponen Anoda bermuatan negatif dan bertindak sebagai tempat berlangsungnya reduksi."
+            </p>
+            <div style="display: flex; gap: 30px;">
+                <button class="btn" style="background: #10b981;" onclick="checkTrueFalse(false)">BENAR</button>
+                <button class="btn" style="background: #ef4444;" onclick="checkTrueFalse(true)">SALAH</button>
+            </div>
+            <div id="tf-feedback" class="feedback-box" style="width: 80%; margin-top: 25px;"></div>
+        </div>
+    </div>
+
+    <div id="screen-stage-4" class="screen">
+        <h2>Stage 4: Memory Game - Pasangan Konsep Sel</h2>
+        <div class="drag-instructions">Klik dua kartu untuk menemukan pasangan konsep elektrolisis yang cocok!</div>
+        <div class="memory-grid" id="card-grid">
+            </div>
+        <div id="memory-feedback" class="feedback-box"></div>
+    </div>
+
+    <div id="screen-stage-5" class="screen">
+        <h2>Stage 5: Question Set - Kompetisi Ion Di Elektroda</h2>
+        <div class="materi-box" style="background:none; padding:0; border:none; box-shadow:none;">
+            <p id="quiz-question" style="font-size:1.2rem; font-weight:500; line-height: 1.6;">Memuat soal...</p>
+            <div class="options-container" id="quiz-options"></div>
+        </div>
+        <div id="quiz-feedback" class="feedback-box"></div>
+    </div>
+
+    <div id="screen-stage-6" class="screen" style="justify-content: center; align-items: center; text-align: center;">
+        <h1 style="font-size: 3rem; color: #10b981; margin-bottom: 10px;">🏆 JAWABAN ANDA BENAR!! 🏆</h1>
+        <div class="materi-box" style="max-width: 650px; flex-grow: 0; margin: 15px 0; background: rgba(22, 29, 49, 0.95);">
+            <p style="font-size: 1.2rem; font-weight: 600; color: #60a5fa;">Selamat! Seluruh tahapan materi sel elektrolisis selesai.</p>
+            <p style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.6; text-align: left;">
+                Anda telah mempraktikkan simulasi lengkap modular interaktif mencakup komponen sel, pasangan reaksi redoks kation-anion, serta hukum kompetisi zat di katoda/anoda.
+            </p>
+        </div>
+        <button class="btn" onclick="resetGame()" style="background: #475569;">Mainkan Kembali</button>
+    </div>
+
+</div>
+
+<script>
+    let clearedStages = [false, false, false, false, false, false];
+    let draggedWordsData = { "zone-katoda": "", "zone-tidakspontan": "" };
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function startStage(stageNum) {
+        if (stageNum === 1 || clearedStages[stageNum - 2]) {
+            showScreen('screen-stage-' + stageNum);
+            if(stageNum === 4) initMemoryGame();
+        }
+    }
+
+    function completeStage(stageNum) {
+        clearedStages[stageNum - 1] = true;
+        document.getElementById('node-' + stageNum).classList.add('cleared');
+        if (stageNum < 6) document.getElementById('node-' + (stageNum + 1)).classList.remove('locked');
+        if (clearedStages[0] && clearedStages[1] && clearedStages[2] && clearedStages[3] && clearedStages[4]) {
+            document.getElementById('node-6').classList.remove('locked');
+            document.getElementById('final-status').innerText = "Semua tantangan selesai! Klik bendera 🏁 untuk mengakhiri kuis.";
+        }
+        showScreen('screen-map');
+    }
+
+    // STAGE 2: Drag and Drop Logic
+    function allowDrop(ev) { ev.preventDefault(); ev.target.classList.add('hovered'); }
+    document.querySelectorAll('.drop-zone').forEach(z => z.addEventListener('dragleave', e => e.target.classList.remove('hovered')));
+    function drag(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+    function drop(ev) {
+        ev.preventDefault(); ev.target.classList.remove('hovered');
+        let data = ev.dataTransfer.getData("text");
+        if (ev.target.classList.contains('drop-zone') && ev.target.children.length === 0) {
+            ev.target.appendChild(document.getElementById(data));
+            draggedWordsData[ev.target.id] = data;
+        }
+    }
+    function checkDragTheWords() {
+        if (draggedWordsData["zone-katoda"] === "word-katoda" && draggedWordsData["zone-tidakspontan"] === "word-tidakspontan") {
+            let fb = document.getElementById('drag-feedback');
+            fb.style.display = "block"; fb.style.backgroundColor = "rgba(16,185,129,0.2)"; fb.style.color = "#10b981";
+            fb.innerText = "Selamat anda benar!! Konsep polaritas elektroda tepat.";
+            setTimeout(() => { completeStage(2); fb.style.display="none"; }, 1500);
+        } else {
+            let fb = document.getElementById('drag-feedback');
+            fb.style.display = "block"; fb.style.backgroundColor = "rgba(239,68,68,0.2)"; fb.style.color = "#ef4444";
+            fb.innerText = "Jawaban salah. Kartu dipulangkan ke bank kata, coba lagi!";
+            setTimeout(() => {
+                const bank = document.querySelector('.words-bank');
+                for (let k in draggedWordsData) {
+                    if(draggedWordsData[k]) bank.appendChild(document.getElementById(draggedWordsData[k]));
+                    draggedWordsData[k] = "";
+                }
+            }, 1500);
+        }
+    }
+
+    // STAGE 3: True / False Logic
+    function checkTrueFalse(isCorrectChoice) {
+        let fb = document.getElementById('tf-feedback'); fb.style.display = "block";
+        if (isCorrectChoice) {
+            fb.style.backgroundColor = "rgba(16,185,129,0.2)"; fb.style.color = "#10b981";
+            fb.innerText = "Selamat anda benar!! Anoda pada elektrolisis adalah kutub positif (+) tempat oksidasi (ANOKS).";
+            setTimeout(() => { completeStage(3); fb.style.display="none"; }, 2000);
+        } else {
+            fb.style.backgroundColor = "rgba(239,68,68,0.2)"; fb.style.color = "#ef4444";
+            fb.innerText = "Pernyataan di atas salah! Seharusnya Anoda bermuatan positif menurut prinsip KNAP.";
+        }
+    }
+
+    // STAGE 4: Memory Game Logic
+    const memoryData = [
+        {id: 1, text: "Katoda"}, {id: 1, text: "Reduksi"},
+        {id: 2, text: "Anoda"}, {id: 2, text: "Oksidasi"},
+        {id: 3, text: "Kutub (-)"}, {id: 3, text: "Katoda Sel"},
+        {id: 4, text: "Kutub (+)"}, {id: 4, text: "Anoda Sel"}
+    ];
+    let firstCard = null, secondCard = null, lockBoard = false;
+    function initMemoryGame() {
+        const grid = document.getElementById('card-grid'); grid.innerHTML = "";
+        let shuffled = [...memoryData].sort(() => 0.5 - Math.random());
+        shuffled.forEach((item, index) => {
+            let card = document.createElement('div'); card.className = "memory-card"; card.innerText = "?";
+            card.dataset.id = item.id; card.dataset.text = item.text;
+            card.onclick = () => flipCard(card); grid.appendChild(card);
+        });
+    }
+    function flipCard(card) {
+        if (lockBoard || card === firstCard || card.classList.contains('matched')) return;
+        card.classList.add('flipped'); card.innerText = card.dataset.text;
+        if (!firstCard) { firstCard = card; return; }
+        secondCard = card; lockBoard = true;
+        if (firstCard.dataset.id === secondCard.dataset.id) {
+            firstCard.classList.add('matched'); secondCard.classList.add('matched');
+            firstCard = null; secondCard = null; lockBoard = false;
+            if (document.querySelectorAll('.memory-card.matched').length === memoryData.length) {
+                let fb = document.getElementById('memory-feedback'); fb.style.display = "block";
+                fb.style.backgroundColor = "rgba(16,185,129,0.2)"; fb.style.color = "#10b981"; fb.innerText = "Hebat! Pasangan konsep redoks ditemukan.";
+                setTimeout(() => { completeStage(4); fb.style.display="none"; }, 1500);
+            }
+        } else {
+            setTimeout(() => {
+                firstCard.classList.remove('flipped'); secondCard.classList.remove('flipped');
+                firstCard.innerText = "?"; secondCard.innerText = "?";
+                firstCard = null; secondCard = null; lockBoard = false;
+            }, 1000);
+        }
+    }
+
+    // STAGE 5: Question Set (Multiple Choice)
+    const quizData = {
+        question: "Pada proses elektrolisis larutan tembaga(II) sulfat (CuSO4) dengan menggunakan batang elektroda inert berupa karbon (C), spesi kimia manakah yang tereduksi di Katoda?",
+        options: [
+            { text: "Ion Tembaga (Cu²⁺)", correct: true },
+            { text: "Molekul Air (H₂O)", correct: false },
+            { text: "Ion Sulfat (SO₄²⁻)", correct: false },
+            { text: "Gas Oksigen (O₂)", correct: false }
+        ]
+    };
+    function initQuiz() {
+        document.getElementById('quiz-question').innerText = quizData.question;
+        const container = document.getElementById('quiz-options'); container.innerHTML = "";
+        quizData.options.forEach((opt, idx) => {
+            let btn = document.createElement('button'); btn.className = "option-btn";
+            btn.innerHTML = `<strong>${String.fromCharCode(65 + idx)}.</strong> ${opt.text}`;
+            btn.onclick = () => {
+                let fb = document.getElementById('quiz-feedback'); fb.style.display = "block";
+                if (opt.correct) {
+                    fb.style.backgroundColor = "rgba(16,185,129,0.2)"; fb.style.color = "#10b981";
+                    fb.innerText = "Selamat anda benar!! Ion logam transisi Cu²⁺ menang reduksi atas molekul H₂O.";
+                    setTimeout(() => { completeStage(5); fb.style.display="none"; }, 2000);
+                } else {
+                    fb.style.backgroundColor = "rgba(239,68,68,0.2)"; fb.style.color = "#ef4444";
+                    fb.innerText = "Jawaban keliru. Kation Cu²⁺ bukan golongan IA/IIA, sehingga ia yang tereduksi.";
+                }
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function resetGame() {
+        clearedStages = [false, false, false, false, false, false];
+        draggedWordsData = { "zone-katoda": "", "zone-tidakspontan": "" };
+        document.querySelectorAll('.stage-node').forEach((node, i) => {
+            node.classList.remove('cleared'); if(i > 0) node.classList.add('locked');
+        });
+        document.getElementById('final-status').innerText = "";
+        const bank = document.querySelector('.words-bank');
+        document.querySelectorAll('.drag-word').forEach(w => bank.appendChild(w));
+        initQuiz(); showScreen('screen-map');
+    }
+
+    initQuiz();
+</script>
+</body>
+</html>
